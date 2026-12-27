@@ -3,23 +3,21 @@
     "strict": true,
     "target": "es2017",
     "module": "esnext",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
+    "rootDir": ".",
     "lib": ["es2017", "DOM"],
     "sourceMap": true,
     "jsx": "preserve",
     "jsxImportSource": "@nativescript-dom/solidjs-types",
     "importHelpers": true,
-    "baseUrl": ".",
     "allowJs": true,
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "skipLibCheck": true,
     "outDir": "dist",
     "declaration": true,
     "incremental": true,
-    "types": ["@nativescript-dom/core-types", "@nativescript-dom/solidjs-types"],
+    "types": ["@nativescript-dom/core-types", "@nativescript-dom/solidjs-types"]
   },
-  "exclude": ["example", "node_modules", "dist", "tsconfig.json", "nativescript.webpack.js"]
+  "exclude": ["example", "node_modules", "dist", "tsconfig.json"]
 }

@@ -29,7 +29,7 @@ export const List: Component<
       {...restProps}
       items={{
         length: props.items?.length,
-        getItem(index) {
+        getItem(index: number) {
           return {
             index: props.items?.[index],
           };
@@ -44,7 +44,7 @@ export const List: Component<
           {(key) => (
             <itemtemplate
               key={key}
-              on:itemLoading={(event) => {
+              on:itemLoading={(event: any) => {
                 const { view, item, index } = event;
                 const update_solid_context = (view as any)
                   .__update_solid_context;
@@ -52,7 +52,7 @@ export const List: Component<
                   update_solid_context(item, index, key);
                 }
               }}
-              on:createView={(event) => {
+              on:createView={(event: any) => {
                 runWithOwner(owner as Owner, () => {
                   const [item, setItem] = createSignal();
                   const [index, setIndex] = createSignal<number>(0);

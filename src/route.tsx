@@ -1,10 +1,11 @@
-import { onCleanup, onMount } from "solid-js";
+import { onFlush, onSettled } from "solid-js";
 import { useRouter, useRouterInternal } from "./context";
 import {
   NavigationRoute,
   NavigationStack,
   NavigationStackInternal,
   RouteOptions,
+  RouteParams,
   Routers,
 } from "./types";
 
@@ -14,10 +15,7 @@ export type RouteProps<
 > = {
   name: RouteName;
   component: () => JSX.Element;
-  //@ts-ignore
-  initialParams?: Routers[Key][RouteName]["params"] extends undefined
-    ? { [name: string]: any }  
-    : Routers[Key][RouteName]["params"];
+  initialParams?: RouteParams<Key, RouteName>;
   routeOptions?: RouteOptions;
   pageProps?: Omit<JSX.IntrinsicElements["page"], "toString">;
 };
@@ -40,17 +38,20 @@ export const Route = <
     pageProps: props.pageProps,
   } as NavigationRoute<never, any>;
 
-  onMount(() => {
+  onSettled(() => {
     routerInternal?.pushRoute(route);
     if (router?.initialRouteName === props.name && !router.current()) {
-      router?.navigate(props.name, {
-        params: props.initialParams,
+      onFlush(() => {
+        if (!router.current()) {
+          router.navigate(props.name, {
+            params: props.initialParams as any,
+          });
+        }
       });
     }
-  });
-
-  onCleanup(() => {
-    routerInternal?.removeRoute(route);
+    return () => {
+      routerInternal?.removeRoute(route);
+    };
   });
 
   return null;

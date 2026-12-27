@@ -3,6 +3,7 @@ import { ContentView } from "@nativescript/core";
 import {
   children,
   Component,
+  createMemo,
   createSignal,
   For,
   getOwner,
@@ -22,8 +23,10 @@ export const ListView: Component<
   >
 > = (props) => {
   const owner = getOwner();
-  const { items, renderItem, onItemType, itemTypes, ...restProps } = props;
-  const templates = props.itemTypes || ["_default"];
+  const restProps = createMemo(() => {
+    const { items, renderItem, onItemType, itemTypes, ...rest } = props;
+    return rest;
+  });
   return (
     <contentview
       style={{
@@ -33,7 +36,7 @@ export const ListView: Component<
       }}
     >
       <collectionview
-        {...restProps}
+        {...restProps()}
         items={{
           length: props.items?.length,
           getItem(index: number) {
@@ -43,11 +46,11 @@ export const ListView: Component<
           },
         }}
         itemTemplateSelector={(item: any, index: any) => {
-          return onItemType?.(item, index) || "_default";
+          return props.onItemType?.(item, index) || "_default";
         }}
       >
         <arrayprop key="itemTemplates">
-          <For each={templates}>
+          <For each={props.itemTypes || ["_default"]}>
             {(key) => (
               <itemtemplate
                 key={key}
@@ -65,7 +68,7 @@ export const ListView: Component<
                       );
                       const [type, setType] = createSignal<string>(key);
                       const element = children(() =>
-                        renderItem({ item, index, type: type })
+                        props.renderItem({ item, index, type: type })
                       );
 
                       (event.view as ContentView).content = element() as never;

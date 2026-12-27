@@ -1,5 +1,5 @@
 export * from "./src/stack-router";
-export {
+export type {
   NavigationRoute,
   NavigationStack,
   NavigationTransitionSolid,

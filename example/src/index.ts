@@ -3,6 +3,9 @@ import { render } from "@nativescript-community/solid-js";
 import { App } from "./app";
 import { document } from "dominative";
 
+// The dev shell may have registered a document from the native bootstrap realm.
+globalThis.document = document;
+
 document.body.actionBarHidden = true;
 document.body.appendChild(document.createElement("ContentView"));
 
