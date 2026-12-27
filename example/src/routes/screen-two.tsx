@@ -40,7 +40,7 @@ export const ScreenTwo = () => {
             router.goBack();
           }}
         />
-      </flexboxlayout>c
+      </flexboxlayout>
     </>
   );
 };

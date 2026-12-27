@@ -3,17 +3,16 @@
     "strict": true,
     "target": "es2017",
     "module": "esnext",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "lib": ["es2017", "DOM"],
     "sourceMap": true,
     "jsx": "preserve",
     "jsxImportSource": "@nativescript-dom/solidjs-types",
     "noEmitHelpers": true,
     "importHelpers": true,
-    "baseUrl": ".",
     "paths": {
-      "~/*": ["src/*"],
-      "@/*": ["src/*"]
+      "~/*": ["./src/*"],
+      "@/*": ["./src/*"]
     },
     "allowJs": true,
     "types": [
@@ -26,8 +25,8 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "skipLibCheck": true,
+    "rootDir": "./src",
     "outDir": "dist",
-    "downlevelIteration": true,
     "maxNodeModuleJsDepth": 5,
     "isolatedModules": true
   },

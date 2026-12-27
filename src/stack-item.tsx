@@ -16,12 +16,12 @@ export function StackItem<
 >(props: StackItemProps<Key, RouteName>) {
   const RouteComponent = props.route.component as () => JSX.Element;
   return (
-    <NavigationContext.Provider value={props.context}>
-      <ParamsContext.Provider value={props.paramAccessor}>
-        <RouteContext.Provider value={props.route}>
+    <NavigationContext value={props.context}>
+      <ParamsContext value={props.paramAccessor}>
+        <RouteContext value={props.route}>
           <RouteComponent />
-        </RouteContext.Provider>
-      </ParamsContext.Provider>
-    </NavigationContext.Provider>
+        </RouteContext>
+      </ParamsContext>
+    </NavigationContext>
   );
 }

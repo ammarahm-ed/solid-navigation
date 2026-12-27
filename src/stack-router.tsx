@@ -1,7 +1,7 @@
 import { render } from "@nativescript-community/solid-js";
 import { Frame } from "@nativescript/core";
 import { isNullOrUndefined } from "@nativescript/core/utils";
-import { createStore } from "solid-js/store";
+import { createStore } from "solid-js";
 import {
   NavigationContext,
   NavigationContextInternal,
@@ -65,16 +65,17 @@ export function createStackRouter<Key extends keyof Routers>(
     let frameRef: Frame | undefined = props.useTopMostFrame
       ? undefined
       : Frame.topmost();
-    const parentContext = useRouter() as never;
+    const parentContext =
+      useRouter() as unknown as NavigationStack<Key, RouteName> | null;
     const [state, setState] = createStore<{
       routes: NavigationRoute<Key, RouteName>[];
       stack: NavigationRoute<Key, RouteName>[];
     }>({
-      routes: getRoutes(routes),
+      routes: getRoutes<Key, RouteName>(routes),
       stack: [],
     });
     const navigate = (
-      routeName: keyof Routers[Key],
+      routeName: RouteName | ({} & string),
       options?: RouteOptions & { params?: any }
     ) => {
       const routeIndex = state.routes.findIndex(
@@ -113,18 +114,24 @@ export function createStackRouter<Key extends keyof Routers>(
 
           const [paramAccessor, paramSetter] = createStore<{
             [name: string]: unknown;
-          }>(options?.params || route.params);
+          }>((options?.params ?? route.params ?? {}) as {
+            [name: string]: unknown;
+          });
 
           const stackItem = {
             ...route,
             id: page.id,
             ref: page as any,
             params: options?.params || route.params,
-            setParams: paramSetter,
+            setParams: (params: RouteParams<Key, RouteName>) => {
+              paramSetter((draft) => {
+                Object.assign(draft, params as object);
+              });
+            },
           };
 
-          setState("stack", (stack) => {
-            return [...stack, stackItem];
+          setState((draft) => {
+            draft.stack.push(stackItem as NavigationRoute<Key, RouteName>);
           });
 
           const disposer = render(
@@ -141,12 +148,11 @@ export function createStackRouter<Key extends keyof Routers>(
           const disposeNativeView = () => {
             //@ts-ignore
             disposer();
-            setState("stack", (routes) => {
-              const _routes = [...routes].splice(
-                routes.findIndex((r) => r.id === page.id),
-                1
-              );
-              return _routes;
+            setState((draft) => {
+              const index = draft.stack.findIndex((route) => route.id === page.id);
+              if (index > -1) {
+                draft.stack.splice(index, 1);
+              }
             });
             page.off("disposeNativeView", disposeNativeView);
           };
@@ -181,48 +187,53 @@ export function createStackRouter<Key extends keyof Routers>(
 
     const context: NavigationStack<Key, RouteName> = {
       ref: () => frameRef,
-      navigate: navigate,
+      navigate: navigate as NavigationStack<Key, RouteName>["navigate"],
       goBack: () => {
         frameRef = !props.useTopMostFrame ? frameRef : Frame.topmost();
         frameRef?.goBack();
       },
-      routes: state.routes,
-      stack: state.stack,
+      get routes() {
+        return state.routes;
+      },
+      get stack() {
+        return state.stack;
+      },
       current: () => state.stack[state.stack.length - 1],
       initialRouteName: props.initialRouteName as RouteName,
-      parent: () => parentContext,
+      parent: () => parentContext as any,
     };
 
     const contextInternal: NavigationStackInternal<Key, RouteName> = {
       pushRoute: (route) => {
         if (state.routes.findIndex((r) => r.name === route.name) > -1) return;
-        setState("routes", (routes) => [...routes, route]);
+        setState((draft) => {
+          draft.routes.push(route);
+        });
       },
       removeRoute: (route) => {
         const index = state.routes.findIndex((r) => r.name === route.name);
         if (index > -1) {
-          setState("routes", (routes) => {
-            const _routes = [...routes].splice(index, 1);
-            return _routes;
+          setState((draft) => {
+            draft.routes.splice(index, 1);
           });
         }
       },
     };
 
     return (
-      <NavigationContextInternal.Provider value={contextInternal}>
-        <NavigationContext.Provider value={context}>
+      <NavigationContextInternal value={contextInternal}>
+        <NavigationContext value={context}>
           {!props.useTopMostFrame ? (
             <frame
               {...props.frameProps}
-              ref={(ref) => {
+              ref={(ref: unknown) => {
                 frameRef = ref as unknown as Frame;
               }}
             />
           ) : null}
           {props.children}
-        </NavigationContext.Provider>
-      </NavigationContextInternal.Provider>
+        </NavigationContext>
+      </NavigationContextInternal>
     );
   };
 

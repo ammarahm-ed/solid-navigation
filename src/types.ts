@@ -36,8 +36,9 @@ export type RouteDefinition<T = undefined> = {
 export type RouteParams<
   Key extends keyof Routers,
   Route extends keyof Routers[Key]
-//@ts-ignore
-> = Routers[Key][Route]["params"];
+> = Routers[Key][Route] extends { params: infer Params }
+  ? Params
+  : undefined;
 
 export type NavigationRoute<
   Key extends keyof Routers,
@@ -47,10 +48,8 @@ export type NavigationRoute<
   name: RouteName | ({} & string);
   component?: () => JSX.Element;
   ref?: Page;
-  params: Routers[Key][RouteName]["params"];
-  setParams: (
-    params: RouteParams<Key, RouteName>
-  ) => void;
+  params: RouteParams<Key, RouteName>;
+  setParams: (params: RouteParams<Key, RouteName>) => void;
   routeOptions?: RouteOptions;
   pageProps?: Omit<JSX.IntrinsicElements["page"], "toString">
 };

@@ -8,18 +8,22 @@ const Item: Component<{
     index?: () => number;
     type: () => string;
 }> = (props) => {
-    return props.type() === "even" ? (
-        <stacklayout
-            style={{ height: 100, padding: 10, backgroundColor: "#3a86ff" }}
-        >
-            <label text={props.item?.().index + ""} />
-        </stacklayout>
-    ) : (
-        <stacklayout
-            style={{ height: 50, padding: 10, backgroundColor: "#fca311" }}
-        >
-            <label text={props.item?.().index + ""} />
-        </stacklayout>
+    return (
+        <>
+            {props.type() === "even" ? (
+                <stacklayout
+                    style={{ height: 100, padding: 10, backgroundColor: "#3a86ff" }}
+                >
+                    <label text={props.item?.().index + ""} />
+                </stacklayout>
+            ) : (
+                <stacklayout
+                    style={{ height: 50, padding: 10, backgroundColor: "#fca311" }}
+                >
+                    <label text={props.item?.().index + ""} />
+                </stacklayout>
+            )}
+        </>
     );
 };
 

@@ -5,7 +5,7 @@ import { makeListView, registerElement } from "dominative";
 
 registerElement(
   "collectionview",
-  makeListView(CollectionView, { force: true })
+  makeListView(CollectionView, { force: true }),
 );
 
 declare global {
@@ -25,6 +25,12 @@ declare global {
 }
 
 declare module "@nativescript-dom/solidjs-types/jsx-runtime" {
+  export interface HTMLViewBaseElementAttributes<
+    T extends HTMLViewBaseElement = HTMLViewBaseElement,
+  > {
+    children?: JSX.Element;
+  }
+
   export namespace JSX {
     interface IntrinsicElements {
       /**
