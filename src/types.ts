@@ -22,7 +22,7 @@ import { Frame, NavigationTransition, Page } from "@nativescript/core";
       }
     }
     // And then create your router
-    export const { Route, StackRouter, useParams, useRouter } = createStackRouter<"Default">();
+    export const { Route, StackRouter, StackRouterFrame, getRouter, useParams, useRouter } = createStackRouter<"Default">();
     ```
      */
 export interface Routers {}
@@ -108,8 +108,7 @@ export interface NavigationStackInternal<
   pushRoute: (route: NavigationRoute<Key, RouteName>) => void;
   removeRoute: (route: NavigationRoute<Key, RouteName>) => void;
   setFrameRef: (ref: Frame | undefined) => void;
-  useTopMostFrame: () => boolean
-  frameProps?: () => Omit<JSX.IntrinsicElements["text"], "toString">;
+  setUseTopMostFrame: (accessor: () => boolean) => void;
 }
 
 export type RouteOptions = {
