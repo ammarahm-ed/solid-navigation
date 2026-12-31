@@ -2,6 +2,8 @@ import {
   Route,
   RouteDefinition,
   StackRouter,
+  StackRouterFrame,
+  getRouter,
   useParams,
   useRoute,
   useRouter,
@@ -19,4 +21,12 @@ declare module "solid-navigation" {
   }
 }
 
-export { Route, StackRouter, useParams, useRoute, useRouter };
+export {
+  Route,
+  StackRouter,
+  StackRouterFrame,
+  getRouter,
+  useParams,
+  useRoute,
+  useRouter,
+};

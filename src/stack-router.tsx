@@ -1,12 +1,14 @@
 import { render } from "@nativescript-community/solid-js";
 import { Frame } from "@nativescript/core";
 import { isNullOrUndefined } from "@nativescript/core/utils";
-import { createStore } from "solid-js/store";
+import { createSignal, onCleanup, untrack } from "solid-js";
+import { createStore, produce } from "solid-js/store";
 import {
   NavigationContext,
   NavigationContextInternal,
   useParams as useParamsDefault,
   useRoute as useRouteDefault,
+  useRouterInternal,
   useRouter as userRouterDefault,
 } from "./context";
 import { Route as RouteInternal, RouteProps } from "./route";
@@ -46,25 +48,41 @@ export type StackRouterProps<Key extends keyof Routers> = {
   children?: JSX.Element;
   initialRouteName?: keyof Routers[Key] | ({} & string);
   defaultRouteOptions?: RouteOptions;
+  defaultPageProps?: Omit<JSX.IntrinsicElements["page"], "toString">;
+};
+
+export type StackRouterFrameProps = {
+  children?: JSX.Element;
   /**
    * By default each router will use it's own `Frame` to render pages. However
    * you can set this to `true` so pages will be rendered with the topmost frame
    * in the application.
    */
   useTopMostFrame?: boolean;
-  frameProps?: Omit<JSX.IntrinsicElements["text"], "toString">;
-  defaultPageProps?: Omit<JSX.IntrinsicElements["page"], "toString">;
+  /**
+   * Props for the `Frame` that renders the pages.
+   */
+  frameProps?: Omit<JSX.IntrinsicElements["frame"], "toString" | "ref">;
 };
 
 export function createStackRouter<Key extends keyof Routers>(
   routes?: Routers[Key]
 ) {
+  type Router = NavigationStack<Key, keyof Routers[Key]>;
+  // The same `StackRouter` can be mounted more than once, the last one is the
+  // current router.
+  const mountedRouters: Router[] = [];
+
   const StackRouter = <RouteName extends keyof Routers[Key]>(
     props: StackRouterProps<Key>
   ): JSX.Element => {
-    let frameRef: Frame | undefined = props.useTopMostFrame
-      ? undefined
-      : Frame.topmost();
+    const [frameRef, setFrameRef] = createSignal<Frame>();
+    let useTopMostFrame = () => false;
+    const getFrame = () =>
+      untrack(() => {
+        if (useTopMostFrame()) setFrameRef(Frame.topmost());
+        return frameRef();
+      });
     const parentContext = useRouter() as never;
     const [state, setState] = createStore<{
       routes: NavigationRoute<Key, RouteName>[];
@@ -88,8 +106,14 @@ export function createStackRouter<Key extends keyof Routers>(
             routeName as string
           }" that does not exist in the route map.`
         );
-      frameRef = !props.useTopMostFrame ? frameRef : Frame.topmost();
-      frameRef?.navigate({
+      const frame = getFrame();
+      if (!frame)
+        return console.warn(
+          `Trying to navigate to "${
+            routeName as string
+          }" without a frame. Did you forget to render <StackRouterFrame> inside <StackRouter>?`
+        );
+      frame.navigate({
         create: () => {
           const page = document.createElement("Page");
 
@@ -123,9 +147,12 @@ export function createStackRouter<Key extends keyof Routers>(
             setParams: paramSetter,
           };
 
-          setState("stack", (stack) => {
-            return [...stack, stackItem];
-          });
+          setState(
+            "stack",
+            produce((stack) => {
+              stack.push(stackItem);
+            })
+          );
 
           const disposer = render(
             () => (
@@ -141,13 +168,13 @@ export function createStackRouter<Key extends keyof Routers>(
           const disposeNativeView = () => {
             //@ts-ignore
             disposer();
-            setState("stack", (routes) => {
-              const _routes = [...routes].splice(
-                routes.findIndex((r) => r.id === page.id),
-                1
-              );
-              return _routes;
-            });
+            setState(
+              "stack",
+              produce((stack) => {
+                const index = stack.findIndex((r) => r.id === page.id);
+                if (index > -1) stack.splice(index, 1);
+              })
+            );
             page.off("disposeNativeView", disposeNativeView);
           };
           page.on("disposeNativeView", disposeNativeView);
@@ -180,11 +207,10 @@ export function createStackRouter<Key extends keyof Routers>(
     };
 
     const context: NavigationStack<Key, RouteName> = {
-      ref: () => frameRef,
+      ref: frameRef,
       navigate: navigate,
       goBack: () => {
-        frameRef = !props.useTopMostFrame ? frameRef : Frame.topmost();
-        frameRef?.goBack();
+        getFrame()?.goBack();
       },
       routes: state.routes,
       stack: state.stack,
@@ -195,42 +221,84 @@ export function createStackRouter<Key extends keyof Routers>(
 
     const contextInternal: NavigationStackInternal<Key, RouteName> = {
       pushRoute: (route) => {
-        if (state.routes.findIndex((r) => r.name === route.name) > -1) return;
-        setState("routes", (routes) => [...routes, route]);
+        setState(
+          "routes",
+          produce((routes) => {
+            if (routes.some((r) => r.name === route.name)) return;
+            routes.push(route);
+          })
+        );
       },
       removeRoute: (route) => {
-        const index = state.routes.findIndex((r) => r.name === route.name);
-        if (index > -1) {
-          setState("routes", (routes) => {
-            const _routes = [...routes].splice(index, 1);
-            return _routes;
-          });
-        }
+        setState(
+          "routes",
+          produce((routes) => {
+            const index = routes.findIndex((r) => r.name === route.name);
+            if (index > -1) routes.splice(index, 1);
+          })
+        );
+      },
+      setFrameRef: setFrameRef,
+      setUseTopMostFrame: (accessor) => {
+        useTopMostFrame = accessor;
       },
     };
+
+    const router = context as unknown as Router;
+    mountedRouters.push(router);
+    onCleanup(() => {
+      mountedRouters.splice(mountedRouters.indexOf(router), 1);
+    });
 
     return (
       <NavigationContextInternal.Provider value={contextInternal}>
         <NavigationContext.Provider value={context}>
-          {!props.useTopMostFrame ? (
-            <frame
-              {...props.frameProps}
-              ref={(ref) => {
-                frameRef = ref as unknown as Frame;
-              }}
-            />
-          ) : null}
           {props.children}
         </NavigationContext.Provider>
       </NavigationContextInternal.Provider>
     );
   };
 
+  /**
+   * Renders the pages of the closest `StackRouter`.
+   */
+  const StackRouterFrame = (props: StackRouterFrameProps): JSX.Element => {
+    const routerInternal = useRouterInternal() as NavigationStackInternal<
+      Key,
+      keyof Routers[Key]
+    >;
+    routerInternal?.setUseTopMostFrame(() => props.useTopMostFrame ?? false);
+    onCleanup(() => routerInternal?.setFrameRef(undefined));
+
+    return (
+      <>
+        {!props.useTopMostFrame ? (
+          <frame
+            {...props.frameProps}
+            ref={(ref) => {
+              routerInternal?.setFrameRef(ref as unknown as Frame);
+            }}
+          />
+        ) : null}
+        {props.children}
+      </>
+    );
+  };
+
+  /**
+   * Get the current router from anywhere, even outside of components. Returns
+   * `undefined` when the `StackRouter` is not mounted.
+   */
+  const getRouter = (): Router | undefined =>
+    mountedRouters[mountedRouters.length - 1];
+
   return (<RouteName extends keyof Routers[Key]>() => ({
     Route: RouteInternal as <RouteName extends keyof Routers[Key]>(
       props: RouteProps<Key, RouteName>
     ) => JSX.Element,
     StackRouter: StackRouter,
+    StackRouterFrame: StackRouterFrame,
+    getRouter: getRouter,
     useRouter: userRouterDefault as () => NavigationStack<Key, RouteName>,
     useRoute: useRouteDefault as <
       RouteName extends keyof Routers[Key]
@@ -246,7 +314,15 @@ export function createStackRouter<Key extends keyof Routers>(
  * Create a default stack router
  */
 
-const { Route, StackRouter, useParams, useRoute, useRouter } =
+const {
+  Route,
+  StackRouter,
+  StackRouterFrame,
+  getRouter,
+  useParams,
+  useRoute,
+  useRouter,
+} =
   //@ts-ignore
   createStackRouter<"Default">() as {
     Route: (
@@ -257,6 +333,10 @@ const { Route, StackRouter, useParams, useRoute, useRouter } =
       //@ts-ignore
       props: StackRouterProps<"Default">
     ) => JSX.Element;
+    StackRouterFrame: (props: StackRouterFrameProps) => JSX.Element;
+    getRouter: () =>
+      //@ts-ignore
+      NavigationStack<"Default", keyof Routers["Default"]> | undefined;
     //@ts-ignore
     useRouter: () => NavigationStack<"Default", keyof Routers["Default"]>;
     //@ts-ignore
@@ -275,4 +355,12 @@ const { Route, StackRouter, useParams, useRoute, useRouter } =
     >;
   };
 
-export { Route, StackRouter, useParams, useRoute, useRouter };
+export {
+  Route,
+  StackRouter,
+  StackRouterFrame,
+  getRouter,
+  useParams,
+  useRoute,
+  useRouter,
+};
